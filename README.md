@@ -44,8 +44,3 @@ npx serve .
 Open `http://localhost:3000`
 
 ---
-
-## 📋 Submission Deliverables Checklist
-- [x] **Complete 3D Codebase**: Self-contained with Three.js & GSAP ScrollTrigger.
-- [ ] **GitHub Repository**: Push this directory to your GitHub account.
-- [ ] **Demo Video Recording**: 60-90 second screen recording walking through the 3D scroll and interactions, uploaded to Google Drive with **"Anyone with the link can view"** enabled.
