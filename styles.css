@@ -1,0 +1,60 @@
+/* Techfest 3D Stylesheet */
+body {
+  background-color: #020617;
+  color: #f8fafc;
+  font-family: 'Space Grotesk', sans-serif;
+  overflow-x: hidden;
+  margin: 0;
+}
+
+/* 3D Canvas Background fixed across entire scroll */
+#webgl-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.glass-card {
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.7);
+}
+.glass-card:hover {
+  border-color: rgba(0, 242, 254, 0.4);
+}
+
+.neon-glow-cyan {
+  text-shadow: 0 0 20px rgba(0, 242, 254, 0.6), 0 0 45px rgba(0, 242, 254, 0.3);
+}
+.neon-glow-violet {
+  text-shadow: 0 0 20px rgba(217, 70, 239, 0.6), 0 0 45px rgba(217, 70, 239, 0.3);
+}
+
+/* 3D HUD Reticle Lines */
+.hud-border {
+  position: relative;
+}
+.hud-border::before, .hud-border::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: #00f2fe;
+  pointer-events: none;
+}
+.hud-border::before {
+  top: -2px; left: -2px;
+  border-top: 2px solid #00f2fe;
+  border-left: 2px solid #00f2fe;
+}
+.hud-border::after {
+  bottom: -2px; right: -2px;
+  border-bottom: 2px solid #00f2fe;
+  border-right: 2px solid #00f2fe;
+}
