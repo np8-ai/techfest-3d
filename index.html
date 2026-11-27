@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Techfest IIT Bombay | 3D Interactive Cybernetic Odyssey</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Three.js + GSAP + ScrollTrigger for high-performance 3D scene & camera scroll animation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <!-- Google Fonts: Orbitron, Space Grotesk, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;800;900&family=Space+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              cyan: '#00f2fe',
+              neon: '#4facfe',
+              purple: '#8b5cf6',
+              violet: '#d946ef',
+              dark: '#020617',
+              gold: '#fbbf24',
+            }
+          },
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            sans: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #020617;
+      color: #f8fafc;
+      font-family: 'Space Grotesk', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+    }
+    
+    /* 3D Canvas Background fixed across entire scroll */
+    #webgl-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: auto;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.7);
+    }
+    .glass-card:hover {
+      border-color: rgba(0, 242, 254, 0.4);
+    }
+
+    .neon-glow-cyan {
+      text-shadow: 0 0 20px rgba(0, 242, 254, 0.6), 0 0 45px rgba(0, 242, 254, 0.3);
+    }
+    .neon-glow-violet {
+      text-shadow: 0 0 20px rgba(217, 70, 239, 0.6), 0 0 45px rgba(217, 70, 239, 0.3);
+    }
+
+    /* 3D HUD Reticle Lines */
+    .hud-border {
+      position: relative;
+    }
+    .hud-border::before, .hud-border::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: #00f2fe;
+      pointer-events: none;
+    }
+    .hud-border::before {
+      top: -2px; left: -2px;
+      border-top: 2px solid #00f2fe;
+      border-left: 2px solid #00f2fe;
+    }
+    .hud-border::after {
+      bottom: -2px; right: -2px;
+      border-bottom: 2px solid #00f2fe;
+      border-right: 2px solid #00f2fe;
+    }
+  </style>
+</head>
+<body class="selection:bg-cyan-500 selection:text-black">
+
+  <!-- Fullscreen 3D Three.js WebGL Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Interactive 3D Camera & Lighting Control Overlay HUD -->
+  <div class="fixed bottom-6 right-6 z-40 hidden sm:flex items-center gap-3 glass-card px-4 py-2.5 rounded-2xl border border-cyan-500/30">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+      <span class="text-[11px] font-mono text-cyan-300">3D ENGINE ACTIVE</span>
+    </div>
+    <div class="h-4 w-[1px] bg-slate-700"></div>
+    <button id="cameraResetBtn" class="text-[11px] font-mono text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> RECENTER 3D
+    </button>
+    <div class="h-4 w-[1px] bg-slate-700"></div>
+    <button id="sfxToggleBtn" class="text-[11px] font-mono text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+      <i data-lucide="volume-2" class="w-3.5 h-3.5" id="sfxIcon"></i> SFX: ON
+    </button>
+  </div>
+
+  <!-- FIXED NAVIGATION HEADER -->
+  <header class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+      <nav class="glass-card rounded-2xl px-5 py-3.5 flex items-center justify-between border border-slate-800">
+        <!-- Logo -->
+        <a href="#hero" class="flex items-center space-x-3 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-400 via-blue-600 to-fuchsia-500 p-[1.5px] group-hover:scale-105 transition-all">
+            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+              <span class="font-orbitron font-black text-cyan-400 text-lg">TF</span>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="font-orbitron font-bold tracking-wider text-lg text-white">TECHFEST 3D</span>
+              <span class="text-[10px] font-mono uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded">IIT BOMBAY</span>
+            </div>
+            <p class="text-[10px] font-mono text-slate-400 hidden sm:block">ASIA'S LARGEST SCIENCE & TECH FESTIVAL</p>
+          </div>
+        </a>
+
+        <!-- Navigation Links synced with 3D camera chapters -->
+        <div class="hidden md:flex items-center space-x-7 font-mono text-xs tracking-wider">
+          <a href="#hero" class="nav-link text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+            <span class="text-cyan-400 font-bold">01</span> CORE
+          </a>
+          <a href="#robowars" class="nav-link text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+            <span class="text-cyan-400 font-bold">02</span> ROBOWARS
+          </a>
+          <a href="#exhibitions" class="nav-link text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+            <span class="text-cyan-400 font-bold">03</span> EXHIBITIONS
+          </a>
+          <a href="#technoholix" class="nav-link text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+            <span class="text-cyan-400 font-bold">04</span> TECHNOHOLIX
+          </a>
+          <a href="#passport" class="nav-link text-slate-300 hover:text-cyan-400 transition-colors flex items-center gap-1">
+            <span class="text-cyan-400 font-bold">05</span> ACCESS
+          </a>
+        </div>
+
+        <!-- Action CTA -->
+        <a href="#passport" class="px-5 py-2.5 rounded-xl font-mono text-xs font-bold bg-cyan-400 text-slate-950 hover:bg-cyan-300 transition-all flex items-center gap-2 shadow-lg shadow-cyan-500/25">
+          <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+          GET PASS
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 3D SCROLL CHAPTER 1: HERO & QUANTUM NEXUS CORE -->
+  <section id="hero" class="relative min-h-screen flex items-center justify-start z-10 px-4 sm:px-8 lg:px-16 pt-24">
+    <div class="max-w-2xl space-y-6">
+      
+      <!-- Live Telemetry Pill -->
+      <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full glass-card border border-cyan-400/40 text-xs font-mono text-cyan-300">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <span>IIT BOMBAY POWAI • 28TH EDITION • QUANTUM SPHERE</span>
+      </div>
+
+      <!-- Main Title -->
+      <div class="space-y-3">
+        <h1 class="font-orbitron font-black text-4xl sm:text-6xl lg:text-7xl tracking-tight leading-none text-white">
+          ENTER THE <br />
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 neon-glow-cyan">
+            3D DIMENSION
+          </span>
+        </h1>
+        <p class="text-slate-300 text-base sm:text-lg leading-relaxed font-normal">
+          Interact in real-time with Asia's Largest Science and Tech Festival. 
+          Scroll down to pilot the 3D camera across combat arenas, world-class exhibitions, and holographic night skies.
+        </p>
+      </div>
+
+      <!-- Interactive 3D Interaction Hint -->
+      <div class="p-3.5 rounded-2xl glass-card border border-slate-700/80 flex items-center gap-3 text-xs font-mono text-cyan-300">
+        <div class="p-2 rounded-xl bg-cyan-400/10 text-cyan-400">
+          <i data-lucide="move-3d" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="text-white font-bold block">3D MOUSE & TOUCH SENSING</span>
+          <span class="text-slate-400">Move your cursor to dynamically rotate the 3D Quantum Orb & orbit rings.</span>
+        </div>
+      </div>
+
+      <!-- Hero Actions -->
+      <div class="flex flex-wrap items-center gap-4 pt-2">
+        <a href="#robowars" class="px-7 py-3.5 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 hover:brightness-110 transition-all flex items-center gap-2">
+          <span>PILOT CAMERA DOWN</span>
+          <i data-lucide="arrow-down" class="w-4 h-4"></i>
+        </a>
+        <button onclick="burstParticles()" class="px-6 py-3.5 rounded-xl font-mono text-xs font-bold glass-card text-white hover:border-cyan-400 transition-all flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-cyan-400"></i>
+          TRIGGER 3D PULSE
+        </button>
+      </div>
+
+      <!-- Live Counters -->
+      <div class="pt-6 grid grid-cols-3 gap-4 border-t border-slate-800 text-left font-mono">
+        <div>
+          <div class="text-xl sm:text-2xl font-orbitron font-bold text-white">175,000+</div>
+          <div class="text-[10px] text-slate-400 uppercase">// ANNUAL FOOTFALL</div>
+        </div>
+        <div>
+          <div class="text-xl sm:text-2xl font-orbitron font-bold text-cyan-400">₹50L+</div>
+          <div class="text-[10px] text-slate-400 uppercase">// PRIZE POOL</div>
+        </div>
+        <div>
+          <div class="text-xl sm:text-2xl font-orbitron font-bold text-fuchsia-400">60+ NATIONS</div>
+          <div class="text-[10px] text-slate-400 uppercase">// ATTENDEES</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 3D SCROLL CHAPTER 2: ROBOWARS DEATH ARENA -->
+  <section id="robowars" class="relative min-h-screen flex items-center justify-end z-10 px-4 sm:px-8 lg:px-16 py-24">
+    <div class="max-w-xl space-y-6">
+      
+      <!-- Telemetry Badge -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-xs font-mono text-red-400">
+        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+        <span>CHAPTER 02 // HEAVYWEIGHT COMBAT</span>
+      </div>
+
+      <h2 class="font-orbitron font-black text-3xl sm:text-5xl text-white leading-tight">
+        INTERNATIONAL <br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-yellow-400">
+          ROBOWARS ARENA
+        </span>
+      </h2>
+
+      <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+        Step into the bulletproof polycarbonate arena. The 3D camera shifts into combat telemetry mode focusing on heavy steel spinners, pneumatic flippers, and sparks flying in real-time.
+      </p>
+
+      <!-- Interactive 3D Weapon Overdrive Trigger -->
+      <div class="glass-card rounded-2xl p-5 border border-red-500/30 space-y-4">
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span class="text-red-400 font-bold">SPINNER SPEED: <span id="rpmLabel">10,500</span> RPM</span>
+          <span class="text-slate-400">60KG WEIGHT CLASS</span>
+        </div>
+
+        <div class="w-full bg-slate-900 rounded-full h-2.5 border border-slate-800 overflow-hidden">
+          <div id="rpmBar" class="bg-gradient-to-r from-orange-500 to-red-500 h-2.5 rounded-full transition-all duration-300" style="width: 75%"></div>
+        </div>
+
+        <div class="flex gap-3">
+          <button onclick="accelerateSpinner(1.5)" class="flex-1 py-2.5 rounded-xl font-mono text-xs font-bold bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-all flex items-center justify-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+            OVERDRIVE WEAPON
+          </button>
+          <button onclick="accelerateSpinner(0.5)" class="py-2.5 px-4 rounded-xl font-mono text-xs glass-card text-slate-300 hover:text-white transition-all">
+            COOL DOWN
+          </button>
+        </div>
+      </div>
+
+      <!-- Arena Specs -->
+      <div class="grid grid-cols-2 gap-3 font-mono text-xs">
+        <div class="p-3 rounded-xl glass-card border border-slate-800">
+          <div class="text-slate-400">ARMOR RATING</div>
+          <div class="font-bold text-white mt-1">Hardox 500 Steel</div>
+        </div>
+        <div class="p-3 rounded-xl glass-card border border-slate-800">
+          <div class="text-slate-400">FLIPPER FORCE</div>
+          <div class="font-bold text-cyan-400 mt-1">1.5 Tons Pneumatic</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 3D SCROLL CHAPTER 3: EXHIBITIONS & QUANTUM INNOVATION -->
+  <section id="exhibitions" class="relative min-h-screen flex items-center justify-start z-10 px-4 sm:px-8 lg:px-16 py-24">
+    <div class="max-w-xl space-y-6">
+      
+      <!-- Telemetry Badge -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-xs font-mono text-purple-400">
+        <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+        <span>CHAPTER 03 // GLOBAL INNOVATION</span>
+      </div>
+
+      <h2 class="font-orbitron font-black text-3xl sm:text-5xl text-white leading-tight">
+        WORLD TECH <br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-fuchsia-400 to-cyan-400 neon-glow-violet">
+          EXHIBITIONS
+        </span>
+      </h2>
+
+      <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+        Pioneering prototypes from MIT, ETH Zurich, ISRO, and 20+ countries. Witness quadruped cyber-dogs, high-altitude drones, and brain-computer interfaces live on campus.
+      </p>
+
+      <!-- Interactive 3D Model Shape Switcher -->
+      <div class="glass-card rounded-2xl p-5 border border-purple-500/30 space-y-4">
+        <span class="text-xs font-mono text-purple-300 block font-bold">// MORPH 3D CORE TOPOLOGY</span>
+        <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+          <button onclick="morphCore('icosahedron')" class="morph-btn active py-2.5 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-300 font-bold transition-all" id="morph-ico">
+            QUANTUM
+          </button>
+          <button onclick="morphCore('torus')" class="morph-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-300 hover:text-white transition-all" id="morph-torus">
+            SYNTHESIS
+          </button>
+          <button onclick="morphCore('octahedron')" class="morph-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-300 hover:text-white transition-all" id="morph-octa">
+            CRYSTAL
+          </button>
+        </div>
+      </div>
+
+      <!-- Feature Tags -->
+      <div class="flex flex-wrap gap-2 font-mono text-xs">
+        <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">Humanoid Androids</span>
+        <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">Space Exploration</span>
+        <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">Neuromorphic AI</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 3D SCROLL CHAPTER 4: TECHNOHOLIX NIGHT SHOWS -->
+  <section id="technoholix" class="relative min-h-screen flex items-center justify-end z-10 px-4 sm:px-8 lg:px-16 py-24">
+    <div class="max-w-xl space-y-6">
+      
+      <!-- Telemetry Badge -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-400">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+        <span>CHAPTER 04 // SENSORY SPECTACULAR</span>
+      </div>
+
+      <h2 class="font-orbitron font-black text-3xl sm:text-5xl text-white leading-tight">
+        TECHNOHOLIX <br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-indigo-400 neon-glow-cyan">
+          LASERS & DRONES
+        </span>
+      </h2>
+
+      <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+        When night envelopes Powai Lake, Techfest transforms into an audiovisual symphony. 
+        500 synchronized aerial drones sketch 3D figures in the sky accompanied by laser pyrotechnics and electronic rhythms.
+      </p>
+
+      <!-- Laser Color Palette Trigger -->
+      <div class="glass-card rounded-2xl p-5 border border-cyan-500/30 space-y-3 font-mono text-xs">
+        <span class="text-cyan-300 font-bold block">// CHANGE 3D LASER SPECTRA</span>
+        <div class="flex gap-3">
+          <button onclick="setLaserHue(0x00f2fe)" class="flex-1 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400 text-cyan-300 font-bold hover:brightness-125 transition-all">
+            CYAN
+          </button>
+          <button onclick="setLaserHue(0xd946ef)" class="flex-1 py-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400 text-fuchsia-300 font-bold hover:brightness-125 transition-all">
+            MAGENTA
+          </button>
+          <button onclick="setLaserHue(0x10b981)" class="flex-1 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold hover:brightness-125 transition-all">
+            MATRIX
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-xl glass-card border border-slate-800 text-xs font-mono text-slate-400 flex items-center justify-between">
+        <span>CAMPUS VENUE: GYMKHANA OPEN AIR THEATRE</span>
+        <span class="text-cyan-400">NIGHTS 8:00 PM</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 3D SCROLL CHAPTER 5: PASSPORT ACCESS TERMINAL -->
+  <section id="passport" class="relative min-h-screen flex items-center justify-center z-10 px-4 sm:px-8 py-24">
+    <div class="glass-card rounded-3xl p-8 sm:p-12 border border-cyan-500/30 max-w-2xl w-full relative overflow-hidden shadow-2xl">
+      
+      <div class="text-center space-y-3 mb-8">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-400">
+          <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+          <span>CHAPTER 05 // PASSPORT CREDENTIAL</span>
+        </div>
+        <h2 class="font-orbitron font-extrabold text-3xl sm:text-4xl text-white">RESERVE 3D ACCESS PASS</h2>
+        <p class="text-slate-300 text-xs sm:text-sm">Join over 175,000 innovators at the 28th Edition of Techfest IIT Bombay.</p>
+      </div>
+
+      <form id="passForm3D" class="space-y-4" onsubmit="event.preventDefault(); submit3DPass();">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-mono text-slate-400 mb-2">FULL NAME *</label>
+            <input required type="text" id="passName" placeholder="Ada Lovelace" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-cyan-400 transition-colors">
+          </div>
+          <div>
+            <label class="block text-xs font-mono text-slate-400 mb-2">INSTITUTION / COMPANY *</label>
+            <input required type="text" id="passOrg" placeholder="e.g. IIT Bombay / MIT" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-cyan-400 transition-colors">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono text-slate-400 mb-2">PRIMARY TRACK PASS *</label>
+          <select id="passTrack" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-cyan-400 transition-colors">
+            <option>All-Access Pass (Robowars + Lectures + Exhibitions + Technoholix)</option>
+            <option>Robowars Arena Ringside Pass</option>
+            <option>Keynote World Summits Pass</option>
+            <option>Hackathon Competitor Credential</option>
+          </select>
+        </div>
+
+        <button type="submit" class="w-full py-4 rounded-xl font-mono text-sm font-bold bg-gradient-to-r from-cyan-400 via-teal-400 to-blue-500 text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/25">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          GENERATE 3D VERIFIED PASSPORT
+        </button>
+      </form>
+
+      <!-- Digital Pass Output -->
+      <div id="passOutput" class="hidden mt-6 p-5 rounded-2xl bg-slate-950/90 border border-cyan-400 space-y-3 text-center">
+        <div class="font-orbitron font-bold text-lg text-cyan-400">PASSPORT VERIFIED: #TF-3D-BOMBAY-9921</div>
+        <p class="text-xs font-mono text-slate-300" id="passMeta">Attendee: Ada Lovelace | IIT Bombay</p>
+        <p class="text-[11px] font-mono text-emerald-400">✔ RFID Gate Clearance Activated for Powai Campus</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="relative py-8 z-10 border-t border-slate-800 bg-slate-950 font-mono text-xs text-slate-400">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>TECHFEST IIT BOMBAY • 3D IMMERSIVE EXPERIENCE</div>
+      <div>CONCEPT FOR <a href="https://techfest.org" target="_blank" class="text-cyan-400 hover:underline">TECHFEST.ORG</a></div>
+      <a href="#hero" class="hover:text-cyan-400 transition-colors">Back to Top ↑</a>
+    </div>
+  </footer>
+
+  <!-- 3D THREE.JS SCRIPT WITH DYNAMIC SCROLL ANIMATIONS -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // ==========================================
+    // 1. WEB AUDIO SYNTHESIZER FEEDBACK
+    // ==========================================
+    let sfxEnabled = true;
+    let audioContext = null;
+
+    function playSynth(freq = 440, duration = 0.08, type = 'sine') {
+      if (!sfxEnabled) return;
+      try {
+        if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioContext.state === 'suspended') audioContext.resume();
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+        gain.gain.setValueAtTime(0.04, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start();
+        osc.stop(audioContext.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sfxToggleBtn = document.getElementById('sfxToggleBtn');
+    const sfxIcon = document.getElementById('sfxIcon');
+    sfxToggleBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxToggleBtn.innerHTML = sfxEnabled 
+        ? `<i data-lucide="volume-2" class="w-3.5 h-3.5"></i> SFX: ON` 
+        : `<i data-lucide="volume-x" class="w-3.5 h-3.5"></i> SFX: OFF`;
+      lucide.createIcons();
+      if (sfxEnabled) playSynth(880, 0.1);
+    });
+
+    document.querySelectorAll('button, a').forEach(btn => {
+      btn.addEventListener('click', () => playSynth(520, 0.05, 'triangle'));
+    });
+
+
+    // ==========================================
+    // 2. THREE.JS 3D SCENE & ENGINE SETUP
+    // ==========================================
+    const canvas = document.getElementById('webgl-canvas');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020617, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 7);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Responsive Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Ambient & Directional Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const cyanPointLight = new THREE.PointLight(0x00f2fe, 3, 25);
+    cyanPointLight.position.set(5, 5, 5);
+    scene.add(cyanPointLight);
+
+    const fuchsiaPointLight = new THREE.PointLight(0xd946ef, 3, 25);
+    fuchsiaPointLight.position.set(-5, -5, 5);
+    scene.add(fuchsiaPointLight);
+
+
+    // ==========================================
+    // 3. 3D OBJECTS CREATION
+    // ==========================================
+
+    // A. Quantum Core Sphere (Wireframe + Glow Shell)
+    const coreGroup = new THREE.Group();
+    scene.add(coreGroup);
+
+    let coreGeometry = new THREE.IcosahedronGeometry(1.6, 2);
+    const coreMaterial = new THREE.MeshStandardMaterial({
+      color: 0x00f2fe,
+      wireframe: true,
+      roughness: 0.2,
+      metalness: 0.9,
+      emissive: 0x005577,
+      emissiveIntensity: 0.4
+    });
+    let coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
+    coreGroup.add(coreMesh);
+
+    // Inner Solid Glowing Core
+    const innerCoreGeo = new THREE.IcosahedronGeometry(0.8, 1);
+    const innerCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xd946ef,
+      roughness: 0.1,
+      metalness: 0.8,
+      emissive: 0x8800aa,
+      emissiveIntensity: 0.6
+    });
+    const innerCore = new THREE.Mesh(innerCoreGeo, innerCoreMat);
+    coreGroup.add(innerCore);
+
+    // B. Gyroscope Cyber Rings
+    const ringGeo1 = new THREE.TorusGeometry(2.4, 0.03, 16, 100);
+    const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.8 });
+    const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+    coreGroup.add(ring1);
+
+    const ringGeo2 = new THREE.TorusGeometry(3.0, 0.02, 16, 100);
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.6 });
+    const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+    ring2.rotation.x = Math.PI / 2.5;
+    coreGroup.add(ring2);
+
+    // C. 3D Particle Cloud / Starfield
+    const particlesCount = 1200;
+    const posArray = new Float32Array(particlesCount * 3);
+    for (let i = 0; i < particlesCount * 3; i++) {
+      posArray[i] = (Math.random() - 0.5) * 25;
+    }
+    const particlesGeometry = new THREE.BufferGeometry();
+    particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+    const particlesMaterial = new THREE.PointsMaterial({
+      size: 0.035,
+      color: 0x00f2fe,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending
+    });
+    const starField = new THREE.Points(particlesGeometry, particlesMaterial);
+    scene.add(starField);
+
+    // D. Robowars Blade Weapon Disc (Spins fast in chapter 2)
+    const bladeGroup = new THREE.Group();
+    const bladeGeo = new THREE.CylinderGeometry(1.8, 1.8, 0.08, 6);
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: 0xff3b30,
+      metalness: 0.95,
+      roughness: 0.1,
+      wireframe: true
+    });
+    const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
+    bladeGroup.add(bladeMesh);
+    bladeGroup.position.set(0, -10, 0); // Positioned for chapter 2
+    scene.add(bladeGroup);
+
+
+    // ==========================================
+    // 4. GSAP SCROLLTRIGGER 3D CAMERA PATH
+    // ==========================================
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Section 1 -> Section 2 (Hero to Robowars Arena)
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: "#robowars",
+        start: "top bottom",
+        end: "center center",
+        scrub: 1.2,
+      }
+    })
+    .to(camera.position, { x: -3.5, y: -0.5, z: 5.5 })
+    .to(coreGroup.position, { x: -2.5, y: 0.2, z: 0 }, 0)
+    .to(coreMaterial.color, { r: 1.0, g: 0.2, b: 0.2 }, 0)
+    .to(bladeGroup.position, { x: -2.5, y: 0, z: 0.5 }, 0);
+
+    // Section 2 -> Section 3 (Robowars to Exhibitions)
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: "#exhibitions",
+        start: "top bottom",
+        end: "center center",
+        scrub: 1.2,
+      }
+    })
+    .to(camera.position, { x: 3.5, y: 0.8, z: 6 })
+    .to(coreGroup.position, { x: 2.2, y: 0.2, z: 0 }, 0)
+    .to(coreMaterial.color, { r: 0.8, g: 0.2, b: 0.9 }, 0);
+
+    // Section 3 -> Section 4 (Exhibitions to Technoholix)
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: "#technoholix",
+        start: "top bottom",
+        end: "center center",
+        scrub: 1.2,
+      }
+    })
+    .to(camera.position, { x: -3.2, y: -0.2, z: 5 })
+    .to(coreGroup.position, { x: -2.0, y: 0, z: 0 }, 0)
+    .to(coreMaterial.color, { r: 0.0, g: 0.9, b: 1.0 }, 0);
+
+    // Section 4 -> Section 5 (Technoholix to Passport Access)
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: "#passport",
+        start: "top bottom",
+        end: "center center",
+        scrub: 1.2,
+      }
+    })
+    .to(camera.position, { x: 0, y: 0, z: 7 })
+    .to(coreGroup.position, { x: 0, y: 2.2, z: -1 }, 0);
+
+
+    // ==========================================
+    // 5. INTERACTIVE CONTROLS & FUNCTIONS
+    // ==========================================
+
+    // Mouse Movement Parallax
+    let mouseX = 0, mouseY = 0;
+    window.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX / window.innerWidth) - 0.5;
+      mouseY = (e.clientY / window.innerHeight) - 0.5;
+    });
+
+    // Recenter Camera
+    document.getElementById('cameraResetBtn').addEventListener('click', () => {
+      playSynth(700, 0.1);
+      gsap.to(camera.position, { x: 0, y: 0, z: 7, duration: 1 });
+      gsap.to(coreGroup.rotation, { x: 0, y: 0, z: 0, duration: 1 });
+    });
+
+    // Particle Burst Trigger
+    window.burstParticles = function() {
+      playSynth(880, 0.15, 'sawtooth');
+      gsap.to(coreGroup.scale, {
+        x: 1.4, y: 1.4, z: 1.4,
+        duration: 0.2,
+        yoyo: true,
+        repeat: 1
+      });
+      particlesMaterial.size = 0.08;
+      gsap.to(particlesMaterial, { size: 0.035, duration: 0.8 });
+    };
+
+    // Robowars Weapon Overdrive
+    let spinnerSpeedMultiplier = 1.0;
+    window.accelerateSpinner = function(factor) {
+      spinnerSpeedMultiplier = factor;
+      playSynth(factor > 1 ? 920 : 380, 0.12, 'sawtooth');
+      const rpm = factor > 1 ? 16500 : 6000;
+      document.getElementById('rpmLabel').textContent = rpm.toLocaleString();
+      document.getElementById('rpmBar').style.width = factor > 1 ? '100%' : '40%';
+    };
+
+    // Morph Core Topology in 3D
+    window.morphCore = function(type) {
+      playSynth(640, 0.1, 'sine');
+      document.querySelectorAll('.morph-btn').forEach(b => {
+        b.className = "morph-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-300 hover:text-white transition-all";
+      });
+
+      coreGroup.remove(coreMesh);
+      if (type === 'icosahedron') {
+        coreGeometry = new THREE.IcosahedronGeometry(1.6, 2);
+        document.getElementById('morph-ico').className = "morph-btn py-2.5 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-300 font-bold transition-all";
+      } else if (type === 'torus') {
+        coreGeometry = new THREE.TorusGeometry(1.4, 0.45, 16, 50);
+        document.getElementById('morph-torus').className = "morph-btn py-2.5 px-3 rounded-xl border border-purple-400 bg-purple-500/20 text-purple-300 font-bold transition-all";
+      } else if (type === 'octahedron') {
+        coreGeometry = new THREE.OctahedronGeometry(1.7, 1);
+        document.getElementById('morph-octa').className = "morph-btn py-2.5 px-3 rounded-xl border border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold transition-all";
+      }
+      coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
+      coreGroup.add(coreMesh);
+    };
+
+    // Laser Hue
+    window.setLaserHue = function(colorHex) {
+      playSynth(750, 0.08);
+      cyanPointLight.color.setHex(colorHex);
+      ringMat1.color.setHex(colorHex);
+    };
+
+    // Passport Form Generation
+    window.submit3DPass = function() {
+      playSynth(960, 0.2, 'sine');
+      const name = document.getElementById('passName').value;
+      const org = document.getElementById('passOrg').value;
+      const track = document.getElementById('passTrack').value;
+
+      document.getElementById('passMeta').textContent = `Attendee: ${name} | Institution: ${org} | Track: ${track}`;
+      document.getElementById('passOutput').classList.remove('hidden');
+
+      // 3D celebratory rotation burst
+      gsap.to(coreGroup.rotation, { y: coreGroup.rotation.y + Math.PI * 4, duration: 1.5, ease: "power2.out" });
+    };
+
+
+    // ==========================================
+    // 6. MAIN 60 FPS RENDER LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsedTime = clock.getElapsedTime();
+
+      // Core rotations
+      coreMesh.rotation.x = elapsedTime * 0.2;
+      coreMesh.rotation.y = elapsedTime * 0.25;
+      innerCore.rotation.y = -elapsedTime * 0.4;
+
+      // Gyro rings
+      ring1.rotation.x = elapsedTime * 0.5;
+      ring1.rotation.y = elapsedTime * 0.3;
+      ring2.rotation.y = -elapsedTime * 0.4;
+      ring2.rotation.z = elapsedTime * 0.2;
+
+      // Blade spinner rotation for Robowars
+      bladeGroup.rotation.y += 0.15 * spinnerSpeedMultiplier;
+
+      // Starfield slow drift
+      starField.rotation.y = elapsedTime * 0.02;
+
+      // Mouse interactive tilt
+      coreGroup.rotation.x += (mouseY * 0.5 - coreGroup.rotation.x) * 0.05;
+      coreGroup.rotation.y += (mouseX * 0.5 - coreGroup.rotation.y) * 0.05;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+  </script>
+</body>
+</html>
